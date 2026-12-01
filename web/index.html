@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Knowledge Base AI Assistant</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --text: #111827;
+    --sub: #6b7280;
+    --bubble-user: #2563eb;
+    --bubble-user-text: #ffffff;
+    --bubble-ai: #ffffff;
+    --border: #e5e7eb;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --muted-bg: #f3f4f6;
+    --tool-bg: #eff6ff;
+    --tool-border: #bfdbfe;
+  }
+  .dark {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #e2e8f0;
+    --sub: #94a3b8;
+    --bubble-user: #2563eb;
+    --bubble-user-text: #ffffff;
+    --bubble-ai: #1e293b;
+    --border: #334155;
+    --accent: #60a5fa;
+    --accent-hover: #93c5fd;
+    --muted-bg: #0f172a;
+    --tool-bg: #172554;
+    --tool-border: #1d4ed8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--muted-bg);
+    color: var(--sub);
+    border: 1px solid var(--border);
+  }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  select, header button {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  header button:hover { background: var(--muted-bg); }
+  #upload-panel {
+    display: none;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+  }
+  #upload-panel.show { display: block; }
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    text-align: center;
+    color: var(--sub);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .drop-zone.dragover, .drop-zone:hover { border-color: var(--accent); color: var(--accent); }
+  #file-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .file-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--muted-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .file-tag .remove { cursor: pointer; color: var(--sub); }
+  .file-tag .remove:hover { color: #ef4444; }
+  .upload-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .upload-actions button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .upload-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .upload-status { font-size: 12px; color: var(--sub); }
+  .upload-status.error { color: #ef4444; }
+  .upload-status.success { color: #16a34a; }
+  #doc-list { margin-top: 10px; max-height: 110px; overflow-y: auto; }
+  .doc-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--sub);
+    border-bottom: 1px solid var(--border);
+  }
+  .doc-row button {
+    background: none;
+    border: none;
+    color: var(--sub);
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .doc-row button:hover { color: #ef4444; }
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 960px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .msg { display: flex; flex-direction: column; max-width: 82%; }
+  .msg.user { align-self: flex-end; }
+  .msg.assistant { align-self: flex-start; width: 100%; max-width: 82%; }
+  .bubble {
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border: 1px solid var(--border);
+  }
+  .msg.user .bubble {
+    background: var(--bubble-user);
+    color: var(--bubble-user-text);
+    border-color: transparent;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.assistant .bubble {
+    background: var(--bubble-ai);
+    border-bottom-left-radius: 4px;
+  }
+  .tool-traces { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .tool-card {
+    background: var(--tool-bg);
+    border: 1px solid var(--tool-border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .sources {
+    margin-top: 8px;
+    background: var(--muted-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .sources summary {
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--accent);
+    cursor: pointer;
+    user-select: none;
+  }
+  .src-item {
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--sub);
+    border-top: 1px solid var(--border);
+  }
+  .src-meta { font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .src-excerpt { white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; }
+  footer {
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+  .footer-inner { max-width: 960px; margin: 0 auto; }
+  #status { font-size: 11px; color: var(--sub); margin-bottom: 6px; }
+  #input-row { display: flex; gap: 10px; align-items: flex-end; }
+  textarea {
+    flex: 1;
+    resize: none;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 14px;
+    font-family: inherit;
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    min-height: 42px;
+    max-height: 140px;
+  }
+  textarea:focus { border-color: var(--accent); }
+  #send-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    height: 42px;
+  }
+  #send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>
+    <span>Knowledge Base Assistant</span>
+    <span class="badge" id="health-badge">Connecting...</span>
+  </h1>
+  <div class="controls">
+    <select id="mode-select" title="Answer mode">
+      <option value="agent" selected>Mode: Agent (Tools)</option>
+      <option value="rag">Mode: Direct RAG</option>
+    </select>
+    <select id="retrieval-select" title="Retrieval strategy">
+      <option value="hybrid" selected>Retrieval: Hybrid (BM25 + Dense RRF)</option>
+      <option value="bm25">Retrieval: BM25 Only</option>
+      <option value="dense">Retrieval: Dense Vector Only</option>
+    </select>
+    <button id="upload-toggle" onclick="toggleUpload()">Documents</button>
+    <button onclick="clearChat()">Clear</button>
+    <button onclick="toggleTheme()" id="theme-btn">Dark</button>
+  </div>
+</header>
+
+<div id="upload-panel">
+  <div class="drop-zone" id="drop-zone">
+    Drop PDF / DOCX / Markdown / HTML / Code files here, or click to select
+  </div>
+  <input type="file" id="file-input" multiple style="display:none">
+  <div id="file-list"></div>
+  <div class="upload-actions">
+    <button id="upload-btn" onclick="doUpload()" disabled>Upload &amp; Index</button>
+    <span class="upload-status" id="upload-status"></span>
+  </div>
+  <div id="doc-list"></div>
+</div>
+
+<div id="chat"></div>
+
+<footer>
+  <div class="footer-inner">
+    <div id="status">Ready · Enter to send, Shift+Enter for newline</div>
+    <div id="input-row">
+      <textarea id="input" rows="1" placeholder="Ask about your documents, or run a calculation..."></textarea>
+      <button id="send-btn" onclick="send()">Send</button>
+    </div>
+  </div>
+</footer>
+
+<script>
+const BASE = window.location.protocol === 'file:' ? 'http://localhost:8000' : '';
+const sessionId = 'sess-' + Math.random().toString(36).slice(2, 10);
+
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send-btn');
+const statusEl = document.getElementById('status');
+const healthBadge = document.getElementById('health-badge');
+const modeSelect = document.getElementById('mode-select');
+const retrievalSelect = document.getElementById('retrieval-select');
+const uploadPanel = document.getElementById('upload-panel');
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const fileList = document.getElementById('file-list');
+const uploadBtn = document.getElementById('upload-btn');
+const uploadStatus = document.getElementById('upload-status');
+const docList = document.getElementById('doc-list');
+
+let selectedFiles = [];
+let pollTimer = null;
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+async function refreshHealth() {
+  try {
+    const res = await fetch(`${BASE}/health`);
+    const data = await res.json();
+    healthBadge.textContent = `${data.chunks} chunks indexed`;
+  } catch {
+    healthBadge.textContent = 'API offline';
+  }
+}
+refreshHealth();
+
+function toggleUpload() {
+  const open = uploadPanel.classList.toggle('show');
+  if (open) loadDocList();
+  else if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  addFiles(e.dataTransfer.files);
+});
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => addFiles(fileInput.files));
+
+function addFiles(files) {
+  for (const f of files) {
+    if (selectedFiles.length >= 10) break;
+    if (!selectedFiles.some(x => x.name === f.name && x.size === f.size)) {
+      selectedFiles.push(f);
+    }
+  }
+  renderSelectedFiles();
+}
+
+function removeFile(idx) {
+  selectedFiles.splice(idx, 1);
+  renderSelectedFiles();
+}
+
+function renderSelectedFiles() {
+  fileList.innerHTML = selectedFiles.map((f, i) => `
+    <span class="file-tag">
+      <span>${esc(f.name)} (${formatSize(f.size)})</span>
+      <span class="remove" onclick="removeFile(${i})">&times;</span>
+    </span>
+  `).join('');
+  uploadBtn.disabled = selectedFiles.length === 0;
+}
+
+function setUploadStatus(msg, cls = '') {
+  uploadStatus.textContent = msg;
+  uploadStatus.className = 'upload-status ' + cls;
+}
+
+async function doUpload() {
+  if (!selectedFiles.length) return;
+  uploadBtn.disabled = true;
+  setUploadStatus('Uploading...');
+  const form = new FormData();
+  selectedFiles.forEach(f => form.append('files', f));
+  try {
+    const res = await fetch(`${BASE}/upload`, { method: 'POST', body: form });
+    const data = await res.json();
+    if (data.errors && data.errors.length) {
+      setUploadStatus(data.errors.join('; '), 'error');
+    }
+    if (data.success && data.success.length) {
+      const names = data.success.map(f => f.name);
+      selectedFiles = [];
+      fileInput.value = '';
+      renderSelectedFiles();
+      setUploadStatus(`Uploaded ${names.length} file(s), indexing...`, 'success');
+      loadDocList();
+      pollIndexStatus(names);
+    }
+  } catch (err) {
+    setUploadStatus('Upload failed: ' + err.message, 'error');
+  } finally {
+    uploadBtn.disabled = selectedFiles.length === 0;
+  }
+}
+
+function pollIndexStatus(names) {
+  if (pollTimer) clearInterval(pollTimer);
+  let tries = 0;
+  pollTimer = setInterval(async () => {
+    tries++;
+    try {
+      const res = await fetch(`${BASE}/upload/status`);
+      const statuses = await res.json();
+      const pending = names.filter(n => {
+        const s = statuses[n] || 'pending';
+        return s !== 'done' && !s.startsWith('error');
+      });
+      if (pending.length === 0 || tries > 60) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        setUploadStatus(pending.length === 0 ? 'Indexing complete.' : 'Indexing timed out.', pending.length === 0 ? 'success' : 'error');
+        loadDocList();
+        refreshHealth();
+      }
+    } catch {}
+  }, 1500);
+}
+
+async function loadDocList() {
+  try {
+    const [docsRes, stRes] = await Promise.all([
+      fetch(`${BASE}/documents`),
+      fetch(`${BASE}/upload/status`),
+    ]);
+    const docs = await docsRes.json();
+    const statuses = await stRes.json();
+    if (!docs.files || !docs.files.length) {
+      docList.innerHTML = '<div class="doc-row">No indexed documents yet.</div>';
+      return;
+    }
+    docList.innerHTML = docs.files.map(f => {
+      const st = statuses[f.name] ? ` · ${esc(statuses[f.name])}` : '';
+      return `
+        <div class="doc-row">
+          <span>${esc(f.name)} (${formatSize(f.size)})${st}</span>
+          <button data-delete="${esc(f.name)}">Delete</button>
+        </div>
+      `;
+    }).join('');
+  } catch {
+    docList.innerHTML = '<div class="doc-row">Unable to load documents.</div>';
+  }
+}
+
+docList.addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-delete]');
+  if (!btn) return;
+  const name = btn.getAttribute('data-delete');
+  try {
+    const res = await fetch(`${BASE}/documents/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    setUploadStatus(`Deleted ${name}`, 'success');
+    loadDocList();
+    refreshHealth();
+  } catch (err) {
+    setUploadStatus('Delete failed: ' + err.message, 'error');
+  }
+});
+
+function appendUserMessage(text) {
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  div.innerHTML = `<div class="bubble">${esc(text)}</div>`;
+  chat.appendChild(div);
+  scrollDown();
+}
+
+function createAssistantContainer() {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'msg assistant';
+  const traces = document.createElement('div');
+  traces.className = 'tool-traces';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  wrapper.appendChild(traces);
+  wrapper.appendChild(bubble);
+  chat.appendChild(wrapper);
+  scrollDown();
+  return { wrapper, traces, bubble };
+}
+
+function renderSources(wrapper, items) {
+  if (!items || !items.length) return;
+  const det = document.createElement('details');
+  det.className = 'sources';
+  det.innerHTML = `<summary>Sources (${items.length} chunks)</summary>` + items.map((s, idx) => {
+    const ranks = [
+      s.bm25_rank ? `BM25 #${s.bm25_rank}` : null,
+      s.dense_rank ? `Dense #${s.dense_rank}` : null,
+    ].filter(Boolean).join(' · ');
+    const title = `[${idx + 1}] ${esc(s.file_name)}` + (s.section ? ` > ${esc(s.section)}` : '') + (ranks ? ` (${ranks})` : '');
+    return `<div class="src-item"><div class="src-meta">${title}</div><div class="src-excerpt">${esc(s.excerpt)}</div></div>`;
+  }).join('');
+  wrapper.appendChild(det);
+}
+
+async function send() {
+  const question = input.value.trim();
+  if (!question) return;
+  input.value = '';
+  input.style.height = 'auto';
+  appendUserMessage(question);
+
+  const { wrapper, traces, bubble } = createAssistantContainer();
+  sendBtn.disabled = true;
+  statusEl.textContent = 'Streaming response...';
+
+  try {
+    const res = await fetch(`${BASE}/ask/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question,
+        session_id: sessionId,
+        mode: modeSelect.value,
+        retrieval_mode: retrievalSelect.value,
+      }),
+    });
+    if (!res.ok || !res.body) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop() || '';
+
+      for (const block of blocks) {
+        let evName = 'message';
+        let dataLine = '';
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) evName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+        }
+        if (!dataLine) continue;
+        const payload = JSON.parse(dataLine);
+
+        if (evName === 'status') {
+          statusEl.textContent = payload.message || 'Working...';
+        } else if (evName === 'tool_call') {
+          const card = document.createElement('div');
+          card.className = 'tool-card';
+          card.textContent = `Tool #${payload.step}: ${payload.tool}(${JSON.stringify(payload.arguments)})`;
+          traces.appendChild(card);
+        } else if (evName === 'sources') {
+          renderSources(wrapper, payload.items);
+        } else if (evName === 'delta') {
+          bubble.textContent += payload.text || '';
+          scrollDown();
+        } else if (evName === 'error') {
+          bubble.textContent = 'Error: ' + (payload.message || 'Unknown error');
+        } else if (evName === 'done') {
+          statusEl.textContent = 'Ready';
+        }
+      }
+    }
+  } catch (err) {
+    bubble.textContent = 'Request failed: ' + err.message;
+    statusEl.textContent = 'Error';
+  } finally {
+    sendBtn.disabled = false;
+    scrollDown();
+  }
+}
+
+function clearChat() {
+  chat.innerHTML = '';
+  statusEl.textContent = 'Session cleared';
+  fetch(`${BASE}/session/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }).catch(() => {});
+}
+
+function scrollDown() {
+  chat.scrollTop = chat.scrollHeight;
+}
+
+let dark = false;
+function toggleTheme() {
+  dark = !dark;
+  document.body.classList.toggle('dark', dark);
+  document.getElementById('theme-btn').textContent = dark ? 'Light' : 'Dark';
+}
+
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+});
+</script>
+</body>
+</html>

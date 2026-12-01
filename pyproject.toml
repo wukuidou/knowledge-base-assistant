@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knowledge-base-assistant"
+version = "3.0.0"
+description = "Modular RAG & Tool-Calling Knowledge Base Assistant with Hybrid BM25+Vector RRF Retrieval and SSE Streaming"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
